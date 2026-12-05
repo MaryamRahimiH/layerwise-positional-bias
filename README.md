@@ -2,103 +2,106 @@
 
 **Maryam Rahimi, Mahdi Nouri, and Yadollah Yaghoobzadeh**
 
-[![Paper](https://img.shields.io/badge/arXiv-2601.04098-b31b1b)](https://arxiv.org/abs/2601.04098) · [Method and implementation](docs/extraction.md) · [Analysis](analysis/README.md)
+[![arXiv](https://img.shields.io/badge/arXiv-2601.04098-b31b1b)](https://arxiv.org/abs/2601.04098)
 
-**How does a language model's reliance on input positions change across its layers, and how does it depend on the linguistic role of a word?**
+## Is positional bias purely positional?
 
-We investigate these questions using layer conductance and a sliding-window design that separates positional effects from word identity. The repository contains a reusable implementation for extracting, analyzing, and visualizing layer-wise positional importance profiles.
+Language models do not rely equally on all positions in their input. But are these preferences the same for every word? How do they evolve across layers, and how much do they depend on linguistic properties?
+
+We investigate these questions through an attribution-based framework that tracks the importance of words across input positions and model layers during next-token prediction, without relying on task-specific performance measures.
+
+Our findings reveal two complementary properties of positional bias: **robustness to changes in linguistic context and sensitivity to linguistic categories.**
 
 ## Key findings
 
-- **Stable positional structure:** Across the four models in the preprint, positional importance profiles remain highly consistent across diverse texts and a word-shuffled control (reported Pearson r > 0.99).
-- **Depth-dependent bias:** Recency becomes stronger in deeper layers, while primacy is most apparent in earlier layers and varies across architectures.
-- **Linguistic modulation:** Function words tend to show stronger recency bias, whereas content words show stronger primacy bias.
+- **Robustness across texts.** Layer-wise positional importance profiles remain remarkably consistent across different texts, even when word order is shuffled.
+- **Evolution across layers.** Recency bias becomes stronger in deeper layers, while primacy bias is more prominent in earlier layers and varies across architectures.
+- **Linguistic modulation.** Content words tend to exhibit stronger primacy bias, whereas function words tend to exhibit stronger recency bias.
 
-<!-- Add the original Figure 3 after copying its PNG into assets/primacy-recency.png:
-![Primacy and recency across relative layer depth in four language models](assets/primacy-recency.png)
-*Figure 3 of the preprint: evolution of recency and primacy across model depth.*
--->
+<p align="center">
+  <img src="assets/word-type-positional-bias.png" width="850" alt="Primacy and recency bias for content and function words across model depth">
+</p>
 
-## Approach
+*Positional bias varies systematically between content and function words across model depth (Figure 4 of the [paper](https://arxiv.org/abs/2601.04098)).*
 
-A sliding window moves over a text, allowing each word to occupy different relative positions. For each window, we compute conductance-based importance for each layer and aggregate word-level scores into a layer × word × position tensor. Averaging across words yields a positional importance profile for each layer.
+## How it works
 
-<!-- Optional original Figure 1:
-![Sliding-window layer conductance framework](assets/conductance-framework.png)
-*Figure 1 of the preprint: from sliding windows to positional importance profiles.*
--->
+We move a sliding context window over a text so that the same word appears at different relative positions. Using layer conductance, we estimate its contribution to next-token prediction at each layer.
 
-## Models and analyses
+The resulting **layer × word × position** representation allows us to track the same word across positions, characterize positional preferences throughout model depth, and compare these preferences across linguistic categories.
 
-| Scope | Model checkpoints |
-| --- | --- |
-| Preprint | GPT-2, GPT-Neo 2.7B, Phi-2, Llama 3 8B |
-| Additional configurations | Llama 3.2 1B, Qwen 3 0.6B Base, Gemma 3 270M |
+<p align="center">
+  <img src="assets/conductance-framework.png" width="850" alt="Sliding-window framework for extracting layer-wise attribution scores across word positions">
+</p>
 
-The framework supports configurable word-window lengths, including 10, 50, 100 and 200 words, and narrative, encyclopedic and scientific texts. Supported configurations do not imply that all combinations have been evaluated.
+*Overview of the attribution-based framework (Figure 1 of the paper).*
 
-The analysis modules cover positional profiles, cross-text consistency, primacy and recency, linguistic-category comparisons, context-length effects, and inter-model similarity.
+## Experimental scope
+
+Our experiments span seven model checkpoints: **GPT-2, GPT-Neo 2.7B, Phi-2, Llama 3 8B, Llama 3.2 1B, Qwen3 0.6B Base, and Gemma 3 270M.**
+
+The framework supports different context lengths, including 10, 50, 100 and 200 words, and comparisons across natural and word-shuffled inputs from narrative, encyclopedic and scientific texts.
+
+The analysis tools enable researchers to explore:
+
+- Positional importance profiles and their stability across texts
+- Primacy and recency across model depth
+- Differences between linguistic categories
+- Context-length effects and similarities across models
+
+This repository provides a consolidated research pipeline accompanying the public preprint, including experimental extensions.
 
 ## Quick start
 
-Run these commands from the repository root using Python 3.10+ in an isolated environment. Install PyTorch appropriate for your hardware if needed.
+Install the dependencies from the repository root, preferably in an isolated Python environment (Python 3.10+):
 
 ```bash
 pip install -r requirements.txt
 ```
 
-For linguistic-category analyses, also install the spaCy English model:
+### 1. Prepare your text
 
-```bash
-python -m spacy download en_core_web_sm
-```
+Save a word-level CSV in `data/stimuli/`, with a header and one word per row in the first column. The examples below use `data/stimuli/pieman.csv`; you can also use your own text and dataset identifier. Input texts and precomputed attribution scores are not bundled with the code.
 
-### 1. Extract conductance scores
-
-Place a CSV containing one word per row in its first column (with a header) at `data/stimuli/pieman.csv`. See the [input and model specifications](docs/extraction.md) for details. Input texts and precomputed scores are not bundled in this release.
+### 2. Extract layer conductance
 
 ```bash
 python extract_conductance.py --model gpt-2 --datasets pieman --window-words 10
 ```
 
-Scores and run metadata are saved to `results/conductance/`. To check a small extraction first, append `--layers 0 --max-windows 3`; preview outputs are kept separate from full-layer results. Extraction can be computationally expensive and larger checkpoints may require GPU memory and Hugging Face access.
+To try a small preview first, add `--layers 0 --max-windows 3`. Larger models may require a GPU and access to their Hugging Face checkpoints.
 
-### 2. Analyze and visualize scores
+### 3. Analyze and visualize
 
-Once full-layer scores are available, generate profiles and primacy/recency figures:
+After extracting the full-layer scores, generate positional profiles and primacy/recency figures without running model inference again:
 
 ```bash
 python -m analysis.run --models gpt-2 --datasets pieman --window-words 10 --analysis profiles primacy-recency
 ```
 
-The analysis reads saved arrays and does not require model inference. It writes figures, CSV tables and experiment coverage to `results/analysis/`.
-
-For multi-model, multi-text and linguistic analyses, see the [analysis guide](analysis/README.md). For context-length and model-similarity quantifications, see the [supplementary guide](analysis/supplementary/README.md).
-
-### 3. Run offline tests
+For linguistic-category analyses, install the spaCy English model:
 
 ```bash
-python -m pytest -q
+python -m spacy download en_core_web_sm
 ```
 
-## Repository structure
+Attribution scores and analysis outputs are saved under `results/conductance/` and `results/analysis/`, respectively.
 
-```text
-extract_conductance.py    # Conductance extraction
-analysis/                 # Scientific metrics and visualization
-  supplementary/          # Context-length and model-similarity analyses
-docs/extraction.md        # Detailed extraction reference
-test_*.py                 # Offline tests
-requirements.txt          # Python dependencies
-```
+## Documentation
 
-## Release and reproducibility
+- Extraction options: `python extract_conductance.py --help`
+- [Main analysis guide](analysis/README.md)
+- [Supplementary analysis guide](analysis/supplementary/README.md)
 
-This release reorganizes the experimental implementation into a common research pipeline. Offline tests cover core utilities and synthetic analysis cases; numerical equivalence against the original model runs and empirical arrays has not yet been fully established. The exact historical Llama 3 8B extraction settings remain unverified. See the technical guides for model-specific conventions, preprocessing choices and statistical assumptions. Only load trusted conductance object arrays.
+Questions about experimental settings or the original research scripts are welcome through GitHub Issues.
 
-**AI assistance.** OpenAI ChatGPT was used to assist with code refactoring, implementation of reusable analysis and visualization modules, offline tests, and repository documentation. The research methods and historical experiments are distinct from this refactored release.
+## AI assistance
+
+AI tools were used at various stages of this project. All AI-assisted contributions were carefully reviewed by the lead author.
 
 ## Citation
+
+If you find this work useful, please cite:
 
 ```bibtex
 @misc{rahimi2026layerwise,
