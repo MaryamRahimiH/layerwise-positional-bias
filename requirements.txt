@@ -1,0 +1,13 @@
+# Historical versions other than Transformers were not provided.
+torch
+transformers==4.56.1
+captum
+numpy
+pandas
+tqdm
+pytest
+
+matplotlib
+scipy
+statsmodels
+spacy
