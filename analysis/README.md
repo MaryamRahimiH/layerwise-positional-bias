@@ -1,6 +1,6 @@
-# Main-paper analysis — working documentation
+# Main-paper analysis
 
-Run from the repository root. The main extraction script is retained unchanged from the standardized version. All file paths are relative and configurable. Input score arrays use the extraction naming convention in the root README. Existing historical files must be copied/renamed only after confirming their provenance. No private directory names or migration tables are included in this package.
+Run from the repository root. The main extraction script is retained unchanged from the standardized version. All file paths are relative and configurable. Input score arrays use the [extraction naming convention](../docs/extraction.md). Existing historical files must be copied/renamed only after confirming their provenance. No private directory names or migration tables are included in this package.
 
 ## Installation
 
@@ -40,6 +40,6 @@ All plots use relative depth `(layer-1)/(L-1)` to align first and last layers. T
 
 ## Validation and outputs
 
-`python -m pytest -q` runs offline tests. Synthetic arrays and mocked POS tags exercise the full plotting workflow; these are not empirical results. Actual score arrays and the historical spaCy model/version were not supplied. No scientific output or significance has been verified with real data. The separate lost-in-the-middle and additional-model rebuttal quantifications have not yet been incorporated.
+`python -m pytest -q` runs offline tests. Synthetic arrays and mocked POS tags exercise the full plotting workflow; these are not empirical results. Actual score arrays and the historical spaCy model/version were not supplied. No scientific output or significance has been verified with real data. The context-length and additional-model quantifications are documented in [Supplementary analyses](supplementary/README.md).
 
-Outputs: per-run directories with window-length/analysis/group subdirectories; PDF figures, per-layer CSV metrics, category counts, layer-group summaries, peak layers and JSON coverage/metadata. Runs never overwrite existing directories. Keep only relevant figures and permitted data for release. The root README is intentionally provisional.
+Outputs: per-run directories with window-length/analysis/group subdirectories; PDF figures, per-layer CSV metrics, category counts, layer-group summaries, peak layers and JSON coverage/metadata. Runs never overwrite existing directories. Keep only relevant figures and permitted data for release.
