@@ -4,13 +4,19 @@
 
 [![arXiv](https://img.shields.io/badge/arXiv-2601.04098-b31b1b)](https://arxiv.org/abs/2601.04098)
 
-## Is positional bias purely positional?
+## Do language models also overlook the middle of short contexts?
 
-Language models do not rely equally on all positions in their input. But are these preferences the same for every word? How do they evolve across layers, and how much do they depend on linguistic properties?
+Language models often struggle to use information in the middle of long contexts — a phenomenon known as *lost in the middle*. But what happens when the context is short?
 
-We investigate these questions through an attribution-based framework that tracks the importance of words across input positions and model layers during next-token prediction, without relying on task-specific performance measures.
+We explore positional bias from three perspectives:
 
-Our findings reveal two complementary properties of positional bias: **robustness to changes in linguistic context and sensitivity to linguistic categories.**
+- **Position:** Which word positions matter most to the model?
+- **Layer:** How do these preferences evolve across model depth?
+- **Word type:** Do different types of words exhibit different positional preferences?
+
+Using an attribution-based framework, we track word-level importance across input positions and model layers during next-token prediction, without relying on task-specific performance measures.
+
+Our findings reveal two complementary properties of positional bias: **robustness across different texts and sensitivity to linguistic categories.**
 
 ## Key findings
 
@@ -89,7 +95,7 @@ Attribution scores and analysis outputs are saved under `results/conductance/` a
 
 ## Documentation
 
-- Extraction options: `python extract_conductance.py --help`
+- Available experiment settings: `python extract_conductance.py --help`
 - [Main analysis guide](analysis/README.md)
 - [Supplementary analysis guide](analysis/supplementary/README.md)
 

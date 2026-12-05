@@ -1,37 +1,93 @@
 # Supplementary analyses
 
-Rebuttal-era quantifications, separated from the main paper figures. The package contains code, not newly computed empirical results. All inputs are standardized full-layer, word-position `.npy` arrays in `results/conductance/`. Use only trusted local arrays: historical object arrays require pickle loading. All lengths and distances are measured in words, not model tokens.
+How does positional bias change as the context grows? How similar are positional importance profiles across language models?
 
-## Original settings
+This module extends the main analysis framework to investigate the effects of context length, linguistic categories, and model architecture on positional bias.
+
+The analyses operate on saved word-level conductance scores and require no additional language-model inference. Context lengths and positional distances are measured in words rather than model tokens.
+
+## Getting started
+
+Run the following commands from the repository root. Install the dependencies and, for linguistic analyses, the spaCy English language model:
 
 ```bash
-python -m analysis.supplementary.run --analysis context-length --preset rebuttal --dry-run
-python -m analysis.supplementary.run --analysis context-length --preset rebuttal --run-name rebuttal-context
-python -m analysis.supplementary.run --analysis model-similarity --preset rebuttal --run-name rebuttal-models
+pip install -r requirements.txt
+python -m spacy download en_core_web_sm
 ```
 
-The first preset uses GPT-2, 10/50/100/200 words, Pieman, ShapesSocial, and scrambled Pieman. The second uses the original four models (including Llama 3 8B), Qwen and Gemma, at 10 words on the same three conditions. Presets require all requested files; they do not assert that every file exists. The 1B and 8B Llama checkpoints are distinct. The context preset retains the historical matched-row leading max-window/trailing nine trim (which can leave incomplete trailing rows); it rejects unaligned word sequences rather than falling back to unmatched shuffled controls. The model preset retains nine-row trim and joint finite-row selection but restores the original commented-out exact word-alignment check. Final-layer concentration is a diagnostic rather than a mandatory model assumption.
+Input scores are stored in `results/conductance/` as standardized NumPy arrays. Only load trusted score files, as object arrays require pickle deserialization.
 
-## Expand to additional texts and models
+## Example experiments
+
+### Context length
+
+Compare positional importance across 10-, 50-, 100-, and 200-word contexts:
 
 ```bash
-python -m analysis.supplementary.run --analysis context-length --datasets all --condition both --window-words 10 50 100 200 --missing available --dry-run
+python -m analysis.supplementary.run --analysis context-length --preset rebuttal --run-name context-length
+```
+
+This preset selects GPT-2 and three text conditions: Pieman, ShapesSocial, and scrambled Pieman.
+
+### Model similarity
+
+Compare positional importance profiles across six model checkpoints:
+
+```bash
+python -m analysis.supplementary.run --analysis model-similarity --preset rebuttal --run-name model-similarity
+```
+
+This preset selects GPT-2, GPT-Neo 2.7B, Phi-2, Llama 3 8B, Qwen3 0.6B Base, and Gemma 3 270M at a context length of 10 words.
+
+## Customize the experiments
+
+The framework supports additional models, datasets, and context lengths through configurable command-line options.
+
+```bash
 python -m analysis.supplementary.run --analysis context-length --datasets all --condition both --window-words 10 50 100 200 --missing available --run-name expanded-context --figures
+
 python -m analysis.supplementary.run --analysis model-similarity --datasets all --condition both --window-words 10 50 100 200 --missing available --run-name expanded-models
 ```
 
-Specify `--models` to restrict a run; choose `--datasets` explicitly to include planned texts in the missing-file report (the value `all` discovers dataset IDs from existing saved results). `--missing error` is the default. A context-length comparison requires each selected length for the same model and text; select a shorter list of lengths to examine incomplete coverage. Expanded context analyses use shared word occurrences, complete boundaries and jointly finite rows at every length. Exact contiguous matches are required when word lists differ in length; unmatched order is not treated as matched data. Model comparisons use per-text available cohorts and a pooled common-text cohort per length. Cohorts may differ between texts/lengths; inspect `coverage.json` and cohort columns before comparing summary values. For a controlled all-text/all-model comparison explicitly select a complete cohort and use strict missing-file handling.
+| Option | Description |
+| --- | --- |
+| `--models` | Select model checkpoints. |
+| `--datasets` | Select datasets; `all` discovers datasets from available score files. |
+| `--window-words` | Select context lengths in words. |
+| `--condition` | Select text conditions. |
+| `--missing` | Require all selected files (`error`, default) or analyze available combinations (`available`). |
+| `--skip-pos` | Use all eligible words for descriptive context-length analyses and skip linguistic tests. |
+| `--figures` | Generate optional context-length and linguistic summary figures. |
+| `--dry-run` | Preview the requested experiment configuration. |
+| `--run-name` | Name the output directory for the experiment. |
 
-## Quantifications retained
+Context-length comparisons require scores at every selected length for a given model and text. Model comparisons use available per-text cohorts and common-text cohorts for pooled summaries. Use a fixed cohort for controlled comparisons across conditions.
 
-- Fixed five-band relative importance, middle suppression, end/middle and start/middle ratios (per layer and averaged profile); original floor/ceil discretization retained, so adjacent bands can overlap for short windows. The actual included position indices are exported. These are attribution-profile statistics, not behavioral lost-in-the-middle performance.
-- Descriptive trough, recency ramp, boundary and mass allocation; boundary-excluded depth trends and correlations with the shortest length. Heuristic thresholds are inherited (1.25 and 5), not confirmatory tests.
-- Raw/log Pearson cross-text correlations, full and boundary-excluded, with valid-layer counts and minimum/median/mean. Undefined correlations remain missing.
-- Content/function effect sizes across lengths, with 20% bands, fixed two-word bands and data-dependent bands, pooled label permutations (default 1000, seed 0), FDR within model/metric, null z scores, direction/significance consensus and pairwise Pearson/Spearman trajectory correlations. The original ad hoc trajectory permutation p-value is omitted: its null draws individual pair correlations rather than the same mean-pair statistic. No inference from that p-value is claimed. The commented-out region-specific POS test is not activated.
-- Model similarity: normalize each layer profile, interpolate to 101 relative depths, Pearson and TV distances, early/middle/late TV, renormalized non-recent TV (undefined for negligible remaining mass), original-model variability, new-vs-original means, closest original model at each depth, and rebuttal replication scalar/layer summaries. The old/new baseline groups remain the original four and Qwen/Gemma. Llama 1B participates in general pairwise comparisons but does not replace the historical baseline.
+## Available analyses
 
-The original context control filters to recognized POS categories even for descriptive profiles. This behavior is retained by default; `--skip-pos` changes the descriptive sample to all eligible words and skips linguistic tests. It is not an exact rebuttal reproduction. The spaCy model is required unless this flag is used. POS tagging is isolated-word tagging as in the source. Original pooled permutations assume exchangeability; the source context uses a p-value floor while model replication uses plus-one correction. Sampling implementation and tighter missingness handling can change numerical results; validate against historical tables. Statistical significance is exploratory for expanded analyses and not corrected across all texts/models/window choices. The data-dependent band definition is descriptive/sensitivity analysis, not a separately preregistered confirmatory test.
+| Analysis | Measurements |
+| --- | --- |
+| Context-length effects | Relative importance across five positional bands, middle suppression, primacy and recency ratios, and profile geometry. |
+| Cross-text consistency | Pearson correlations between positional profiles, on raw and log-transformed scores. |
+| Linguistic categories | Content/function word differences across lengths and layers, permutation tests, effect sizes, and cross-model trajectory agreement. |
+| Model similarity | Profile correlations, total variation (TV) distances, and similarity across relative model depth. |
+
+### Analysis conventions
+
+- **Word alignment:** Context-length comparisons use matched word occurrences. Expanded comparisons select complete boundaries and jointly finite rows; model comparisons use joint finite-row selection. The `rebuttal` presets use their designated boundary selections (maximum-window leading trim and nine-row trailing trim for context length; nine rows at both ends for model similarity). Exact alignment is required for matched comparisons.
+- **Positional bands:** The five-band statistics use floor/ceiling position boundaries, which may overlap for short contexts. Linguistic analyses include relative 20% bands, fixed two-word bands, and data-dependent bands. Included position indices are exported. Band statistics describe attribution profiles, rather than task performance on lost-in-the-middle benchmarks.
+- **Linguistic analysis:** POS tags are obtained from isolated words using spaCy. Context-length analyses use recognized POS categories by default. Pooled label-permutation tests (1,000 permutations by default) assume exchangeability; FDR correction is applied within the specified model/metric groups, not globally across all expanded analyses. Data-dependent bands and heuristic profile diagnostics are descriptive.
+- **Model comparison:** Profiles are normalized and interpolated to 101 relative-depth points. Summary metrics include full-profile and non-recent TV distances, depth-specific similarities, and reference-group comparisons. Llama 3 8B and Llama 3.2 1B are treated as distinct checkpoints.
+- **Coverage:** Missing combinations are not imputed. Inspect `coverage.json` and the cohort columns to identify the model, text, and length combinations included in each comparison.
 
 ## Outputs
 
-Each run writes new CSV files and `coverage.json` in `results/supplementary/<run-name>/`. `layer=0` in context band/geometry tables means the layer-averaged profile; other layer indices are one-based. All relative-depth axes align first/last layers to 0/1. Per-text and pooled scopes are distinguished. Optional `--figures` writes unique context-length summary and word-type-by-length plots; the earlier Qwen/Gemma replications of main paper figures are deliberately not duplicated. Existing run directories are not overwritten. No extraction or empirical score generation is performed by this module.
+Each run writes its results to `results/supplementary/<run-name>/`, including:
+
+- CSV tables of positional, linguistic, and model-similarity measurements.
+- `coverage.json` describing the analyzed combinations.
+- Optional summary figures for context-length analyses.
+
+Layer indices are one-based, with `layer=0` representing the layer-averaged profile in context band and geometry tables. Relative depth ranges from 0 (first layer) to 1 (last layer). Per-text and pooled summaries are reported separately. Existing run directories are not overwritten.
+
+For attribution extraction and the main analyses, see the [project README](../../README.md) and [analysis guide](../README.md).
